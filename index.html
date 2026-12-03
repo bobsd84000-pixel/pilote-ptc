@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pilote · test du process</title>
+<style>
+  :root { --bg:#f7f6f3; --card:#fff; --ink:#1d1d1f; --muted:#6e6e73; --line:#e5e5ea; --accent:#c4543a; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#161618; --card:#1f1f22; --ink:#f2f2f4; --muted:#9a9aa2; --line:#34343a; --accent:#e0735a; } }
+  body { margin:0; padding:20px; font-family: system-ui, -apple-system, sans-serif; background:var(--bg); color:var(--ink); line-height:1.5; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:14px; }
+  input, button { font:inherit; border-radius:10px; padding:12px; min-height:48px; }
+  input { width:100%; box-sizing:border-box; border:1px solid var(--line); background:var(--bg); color:var(--ink); margin-bottom:10px; }
+  button { background:var(--accent); color:#fff; border:0; width:100%; }
+  button:disabled { opacity:.5; }
+  h2 { font-size:1rem; margin:0 0 8px; }
+  ul { margin:0; padding-left:18px; }
+  .muted { color:var(--muted); font-size:.85rem; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1 style="font-size:1.3rem;margin:0 0 10px">Pilote · test</h1>
+    <input id="cle" type="password" placeholder="Clé Pilote" autocomplete="current-password">
+    <button id="go">Générer le Pilote du jour</button>
+    <p class="muted" id="etat"></p>
+  </div>
+  <div id="sortie"></div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+  try { $('cle').value = localStorage.getItem('pilote-cle') || ''; } catch (e) {}
+
+  const bloc = (titre, items, ligne) => `<div class="card"><h2>${titre}</h2>${
+    items && items.length ? '<ul>' + items.map((x) => '<li>' + ligne(x) + '</li>').join('') + '</ul>' : '<p class="muted">Rien.</p>'
+  }</div>`;
+
+  $('go').addEventListener('click', async () => {
+    const cle = $('cle').value.trim();
+    try { localStorage.setItem('pilote-cle', cle); } catch (e) {}
+    $('go').disabled = true;
+    $('etat').textContent = 'Claude écrit et lance son script…';
+    $('sortie').innerHTML = '';
+    try {
+      const r = await fetch('/api/pilote', { headers: { 'x-pilote-cle': cle } });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.erreur || r.status);
+      const p = j.pilote;
+      $('sortie').innerHTML =
+        bloc('Priorités', p.priorites, (x) => `<b>${esc(x.titre)}</b> · ${esc(x.pourquoi)}`) +
+        bloc('Agenda', p.agenda, (x) => `${esc(x.heure)} · ${esc(x.titre)}${x.lieu ? ' · ' + esc(x.lieu) : ''}`) +
+        bloc('Relances', p.relances, (x) => `${esc(x.a)} · ${esc(x.sujet)} · ${esc(x.jours)} j`);
+      $('etat').textContent = `${j.date} · ${j.tours} tours · ${j.appels_outils} appels d'outils · ${j.tokens.entree} tokens en entrée, ${j.tokens.sortie} en sortie`;
+    } catch (e) {
+      $('etat').textContent = 'Erreur : ' + e.message;
+    }
+    $('go').disabled = false;
+  });
+</script>
+</body>
+</html>

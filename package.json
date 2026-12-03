@@ -1,0 +1,6 @@
+{
+  "name": "pilote-ptc",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" }
+}
