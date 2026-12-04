@@ -1,44 +1,40 @@
 # Pilote · process Programmatic Tool Calling
 
-`GET /api/pilote` renvoie le Pilote du jour en JSON : priorités, agenda, relances.
+`GET /api/pilote` renvoie le Pilote du jour en JSON : priorités et agenda. Les relances restent vides pour l'instant (pas de Gmail).
 
-Claude écrit un seul script qui appelle Google Agenda et Gmail dans le sandbox d'Anthropic. Les mails bruts restent dans le sandbox : seul le JSON final revient au modèle.
+Claude écrit un seul script qui appelle l'outil agenda dans le sandbox d'Anthropic. Seul le JSON final revient au modèle.
 
 ## Fichiers
 
 | Fichier | Rôle |
 |---|---|
-| `api/pilote.js` | Boucle PTC + 3 outils : `agenda_du_jour`, `chercher_mails`, `lire_fil` |
+| `api/pilote.js` | Boucle PTC + outil `agenda_du_jour` (lecture iCal) |
 | `index.html` | Page de test (iPhone) : clé Pilote, bouton, résultat |
 | `vercel.json` | Fonction limitée à 60 s |
 
-Aucune dépendance npm.
+Une seule dépendance : `node-ical` (récurrences, exceptions, heure d'été).
 
 ## Variables Vercel (Settings → Environment Variables)
 
 | Nom | Valeur |
 |---|---|
 | `ANTHROPIC_API_KEY` | Ta clé Anthropic |
-| `GOOGLE_CLIENT_ID` | ID client OAuth Google |
-| `GOOGLE_CLIENT_SECRET` | Secret client OAuth Google |
-| `GOOGLE_REFRESH_TOKEN` | Jeton de rafraîchissement (voir plus bas) |
+| `PILOTE_ICAL` | Adresse secrète iCal de ton Google Agenda (voir plus bas) |
 | `PILOTE_CLE` | Un mot de passe de 20 caractères minimum (sinon la route refuse tout), demandé par la page de test |
 | `PILOTE_MODELE` | Facultatif, `claude-sonnet-5-5` par défaut |
 
-## Jeton Google (depuis Safari)
+## Adresse iCal (depuis Safari)
 
-1. console.cloud.google.com → nouveau projet → activer **Gmail API** et **Google Calendar API**.
-2. Identifiants → ID client OAuth → type « Application Web » → URI de redirection : `https://developers.google.com/oauthplayground`.
-3. Écran de consentement : ajoute ton adresse Gmail comme utilisateur test.
-4. developers.google.com/oauthplayground → roue dentée → « Use your own OAuth credentials » → colle l'ID et le secret.
-5. Scopes : `https://www.googleapis.com/auth/gmail.readonly` et `https://www.googleapis.com/auth/calendar.readonly` → Authorize → Exchange → copie le **refresh token**.
+Google Agenda (version ordinateur du site) → roue dentée → Paramètres → ton agenda → **Intégrer l'agenda** → **Adresse secrète au format iCal**. Elle commence par `https://calendar.google.com/`.
 
-Lecture seule : le process ne peut ni envoyer, ni supprimer, ni modifier.
+Cette adresse donne accès à tout ton agenda : ne la partage pas, ne la colle jamais dans le code ni dans GitHub. Si elle fuit, « Réinitialiser » dans le même écran l'annule.
+
+Lecture seule : le process ne peut rien modifier dans ton agenda.
 
 ## Déploiement
 
 1. Repo GitHub `pilote-ptc` (compte bobsd84000-pixel), envoi des fichiers sur la branche `develop`.
-2. Vercel, équipe Bob D → importer le repo → ajouter les variables → déployer.
+2. Vercel, équipe Bob D → projet `pilote-ptc` → ajouter les variables → déployer.
 3. Ouvrir l'URL, entrer la clé Pilote, toucher « Générer ».
 
 ## Brancher sur la page Pilote
@@ -50,6 +46,8 @@ const { pilote } = await r.json(); // pilote.priorites, pilote.agenda, pilote.re
 
 ## Limites
 
-- Les outils MCP (connecteurs Gmail de Claude) ne sont pas appelables depuis le code : d'où les appels Google directs.
+- Les relances Gmail ont besoin de Google OAuth (carte bancaire demandée) : retirées. La version avec Gmail est dans l'historique Git (commit `466def8`).
+- Google met à jour l'adresse iCal avec un retard : un rendez-vous tout juste créé peut mettre quelques minutes à apparaître.
 - Un appel d'outil en attente expire après environ 4 minutes.
 - Le sandbox de code est facturé en plus des tokens.
+- Le résultat est gardé 5 minutes en mémoire pour limiter la facture.
