@@ -22,7 +22,7 @@ Aucune dépendance npm.
 | `GOOGLE_CLIENT_ID` | ID client OAuth Google |
 | `GOOGLE_CLIENT_SECRET` | Secret client OAuth Google |
 | `GOOGLE_REFRESH_TOKEN` | Jeton de rafraîchissement (voir plus bas) |
-| `PILOTE_CLE` | Un mot de passe au choix, demandé par la page de test |
+| `PILOTE_CLE` | Un mot de passe de 20 caractères minimum (sinon la route refuse tout), demandé par la page de test |
 | `PILOTE_MODELE` | Facultatif, `claude-sonnet-5-5` par défaut |
 
 ## Jeton Google (depuis Safari)

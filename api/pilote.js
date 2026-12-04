@@ -2,6 +2,8 @@
 // Claude écrit un script qui appelle les outils Google dans le sandbox d'Anthropic.
 // Les résultats bruts restent dans le sandbox : seul le JSON final revient dans le contexte.
 
+import { timingSafeEqual } from 'node:crypto';
+
 const API = 'https://api.anthropic.com/v1/messages';
 const MODELE = process.env.PILOTE_MODELE || 'claude-sonnet-5-5';
 const CE = 'code_execution_20260120';
@@ -105,7 +107,9 @@ async function executer(jeton, nom, entree) {
   }
 
   if (nom === 'lire_fil') {
-    const f = await google(jeton, `${GMAIL}/threads/${entree.fil}?format=metadata&metadataHeaders=From&metadataHeaders=Date`);
+    // L'identifiant vient de l'IA : jamais collé tel quel dans l'adresse (injection de chemin).
+    if (!/^[0-9a-f]{8,32}$/i.test(String(entree.fil))) throw new Error('Identifiant de fil invalide');
+    const f = await google(jeton, `${GMAIL}/threads/${encodeURIComponent(entree.fil)}?format=metadata&metadataHeaders=From&metadataHeaders=Date`);
     const msgs = f.messages || [];
     const dernier = msgs[msgs.length - 1] || {};
     return { nb_messages: msgs.length, dernier_de: entete(dernier, 'from'), derniere_date: entete(dernier, 'date') };
@@ -181,13 +185,31 @@ export async function genererPilote(date) {
 
 // ---------- Route Vercel : GET /api/pilote ----------
 
+// Clé : 20 caractères minimum, comparée en temps constant.
+function cleValide(recue) {
+  const attendue = process.env.PILOTE_CLE || '';
+  if (attendue.length < 20) return false;
+  const a = Buffer.from(String(recue || ''));
+  const b = Buffer.from(attendue);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+// Résultat gardé 5 minutes : limite la facture si la route est appelée en boucle.
+let cache = { date: '', t: 0, val: null };
+const DUREE_CACHE = 5 * 60 * 1000;
+
 export default async function handler(req, res) {
-  if (!process.env.PILOTE_CLE || req.headers['x-pilote-cle'] !== process.env.PILOTE_CLE) {
+  if (!cleValide(req.headers['x-pilote-cle'])) {
     return res.status(401).json({ erreur: 'Clé Pilote manquante ou fausse' });
   }
   const date = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }); // AAAA-MM-JJ
+  if (cache.val && cache.date === date && Date.now() - cache.t < DUREE_CACHE) {
+    return res.status(200).json({ date, ...cache.val, en_cache: true });
+  }
   try {
-    res.status(200).json({ date, ...(await genererPilote(date)) });
+    const val = await genererPilote(date);
+    cache = { date, t: Date.now(), val };
+    res.status(200).json({ date, ...val });
   } catch (e) {
     res.status(500).json({ erreur: e.message });
   }
