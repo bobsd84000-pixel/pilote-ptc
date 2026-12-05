@@ -1,0 +1,4 @@
+# Fichiers d'environnement : ne jamais les versionner
+.env
+.env.*
+!.env.example
