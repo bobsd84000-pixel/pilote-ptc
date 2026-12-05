@@ -30,7 +30,7 @@
 <script>
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
-  try { $('cle').value = localStorage.getItem('pilote-cle') || ''; } catch (e) {}
+  try { $('cle').value = sessionStorage.getItem('pilote-cle') || ''; } catch (e) {}
 
   const bloc = (titre, items, ligne) => `<div class="card"><h2>${titre}</h2>${
     items && items.length ? '<ul>' + items.map((x) => '<li>' + ligne(x) + '</li>').join('') + '</ul>' : '<p class="muted">Rien.</p>'
@@ -38,7 +38,7 @@
 
   $('go').addEventListener('click', async () => {
     const cle = $('cle').value.trim();
-    try { localStorage.setItem('pilote-cle', cle); } catch (e) {}
+    try { sessionStorage.setItem('pilote-cle', cle); } catch (e) {}
     $('go').disabled = true;
     $('etat').textContent = 'Claude écrit et lance son script…';
     $('sortie').innerHTML = '';
