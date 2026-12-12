@@ -1,14 +1,14 @@
-# Pilote · process Programmatic Tool Calling
+# Pilote · process Groq (function calling)
 
 `GET /api/pilote` renvoie le Pilote du jour en JSON : priorités et agenda. Les relances restent vides pour l'instant (pas de Gmail).
 
-Claude écrit un seul script qui appelle l'outil agenda dans le sandbox d'Anthropic. Seul le JSON final revient au modèle.
+Le modèle Groq appelle l'outil `agenda_du_jour`, exécuté par l'application (lecture de l'agenda). Seul le JSON final sort.
 
 ## Fichiers
 
 | Fichier | Rôle |
 |---|---|
-| `api/pilote.js` | Boucle PTC + outil `agenda_du_jour` (lecture iCal) |
+| `api/pilote.js` | Boucle function calling Groq + outil `agenda_du_jour` (lecture iCal) |
 | `index.html` | Page de test (iPhone) : clé Pilote, bouton, résultat |
 | `vercel.json` | Fonction limitée à 60 s |
 
@@ -18,10 +18,10 @@ Une seule dépendance : `node-ical` (récurrences, exceptions, heure d'été).
 
 | Nom | Valeur |
 |---|---|
-| `ANTHROPIC_API_KEY` | Ta clé Anthropic |
+| `GROQ_API_KEY` | Ta clé Groq (console.groq.com) |
 | `PILOTE_ICAL` | Adresse secrète iCal de ton Google Agenda (voir plus bas) |
 | `PILOTE_CLE` | Un mot de passe de 20 caractères minimum (sinon la route refuse tout), demandé par la page de test |
-| `PILOTE_MODELE` | Facultatif, `claude-sonnet-5-5` par défaut |
+| `PILOTE_MODELE` | Facultatif, `llama-3.3-70b-versatile` par défaut |
 
 ## Adresse iCal (depuis Safari)
 
