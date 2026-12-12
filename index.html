@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pilote · test du process</title>
+<title>Pilote du jour</title>
 <style>
   :root { --bg:#f7f6f3; --card:#fff; --ink:#1d1d1f; --muted:#6e6e73; --line:#e5e5ea; --accent:#c4543a; }
   @media (prefers-color-scheme: dark) { :root { --bg:#161618; --card:#1f1f22; --ink:#f2f2f4; --muted:#9a9aa2; --line:#34343a; --accent:#e0735a; } }
@@ -20,9 +20,10 @@
 </head>
 <body>
   <div class="card">
-    <h1 style="font-size:1.3rem;margin:0 0 10px">Pilote · test</h1>
+    <h1 style="font-size:1.3rem;margin:0 0 4px">Pilote du jour</h1>
+    <p class="muted" style="margin:0 0 12px">Tes priorités et ton agenda d'aujourd'hui, tirés de Google Agenda.</p>
     <input id="cle" type="password" placeholder="Clé Pilote" autocomplete="current-password">
-    <button id="go">Générer le Pilote du jour</button>
+    <button id="go">Voir ma journée</button>
     <p class="muted" id="etat"></p>
   </div>
   <div id="sortie"></div>
@@ -32,15 +33,15 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
   try { $('cle').value = sessionStorage.getItem('pilote-cle') || ''; } catch (e) {}
 
-  const bloc = (titre, items, ligne) => `<div class="card"><h2>${titre}</h2>${
-    items && items.length ? '<ul>' + items.map((x) => '<li>' + ligne(x) + '</li>').join('') + '</ul>' : '<p class="muted">Rien.</p>'
+  const bloc = (titre, items, ligne, vide) => `<div class="card"><h2>${titre}</h2>${
+    items && items.length ? '<ul>' + items.map((x) => '<li>' + ligne(x) + '</li>').join('') + '</ul>' : '<p class="muted">' + vide + '</p>'
   }</div>`;
 
   $('go').addEventListener('click', async () => {
     const cle = $('cle').value.trim();
     try { sessionStorage.setItem('pilote-cle', cle); } catch (e) {}
     $('go').disabled = true;
-    $('etat').textContent = 'Claude écrit et lance son script…';
+    $('etat').textContent = 'Claude lit ton agenda…';
     $('sortie').innerHTML = '';
     try {
       const r = await fetch('/api/pilote', { headers: { 'x-pilote-cle': cle } });
@@ -48,10 +49,10 @@
       if (!r.ok) throw new Error(j.erreur || r.status);
       const p = j.pilote;
       $('sortie').innerHTML =
-        bloc('Priorités', p.priorites, (x) => `<b>${esc(x.titre)}</b> · ${esc(x.pourquoi)}`) +
-        bloc('Agenda', p.agenda, (x) => `${esc(x.heure)} · ${esc(x.titre)}${x.lieu ? ' · ' + esc(x.lieu) : ''}`) +
-        bloc('Relances', p.relances, (x) => `${esc(x.a)} · ${esc(x.sujet)} · ${esc(x.jours)} j`);
-      $('etat').textContent = `${j.date} · ${j.tours} tours · ${j.appels_outils} appels d'outils · ${j.tokens.entree} tokens en entrée, ${j.tokens.sortie} en sortie`;
+        bloc('Priorités', p.priorites, (x) => `<b>${esc(x.titre)}</b> · ${esc(x.pourquoi)}`, (p.agenda && p.agenda.length ? 'Aucune priorité.' : 'Aucune priorité : agenda vide aujourd\'hui.')) +
+        bloc('Agenda', p.agenda, (x) => `${x.heure === 'journée' ? 'Toute la journée' : esc(x.heure)} · ${esc(x.titre)}${x.lieu ? ' · ' + esc(x.lieu) : ''}`, 'Aucun rendez-vous aujourd\'hui.') +
+        bloc('Relances', p.relances, (x) => `${esc(x.a)} · ${esc(x.sujet)} · ${esc(x.jours)} j`, 'Pas encore branchées : Gmail n\'est pas relié.');
+      $('etat').textContent = `${j.date} · ${j.tours} tours · ${j.appels_outils} appel${j.appels_outils > 1 ? 's' : ''} d'outil${j.appels_outils > 1 ? 's' : ''} · ${j.tokens.entree} tokens en entrée, ${j.tokens.sortie} en sortie${j.en_cache ? ' · résultat gardé, calculé il y a moins de 5 min' : ''}`;
     } catch (e) {
       $('etat').textContent = 'Erreur : ' + e.message;
     }
