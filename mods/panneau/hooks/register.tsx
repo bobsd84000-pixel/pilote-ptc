@@ -39,6 +39,10 @@ export const register: Register = on => {
       name: 'panneau',
       description: 'Ouvrir le panneau de bord',
     })
+    await $.command.register({
+      name: 'panneau-resume',
+      description: 'Afficher le résumé dans le chat',
+    })
     void $.ui.open({ id: PANE, title: 'Panneau de bord' })
     void sync()
     // Rafraîchit toutes les 5 secondes.
@@ -53,6 +57,17 @@ export const register: Register = on => {
     await $.ui.open({ id: PANE, title: 'Panneau de bord' })
 
     return { text: 'Panneau de bord ouvert.' }
+  })
+
+  // Résumé en texte simple dans le chat : s'affiche sur toutes les surfaces.
+  on('command.run', { command: 'panneau-resume' }, async $ => {
+    const d = await read($, dashboard)
+
+    return {
+      text:
+        `Sessions connectées : ${d.sessions.length}\n` +
+        `Crédits économisés : ${d.cacheRead.toLocaleString('fr-FR')} jetons relus depuis le cache (estimation)`,
+    }
   })
 
   // Bandeau d'une ligne au-dessus de la zone de saisie.
