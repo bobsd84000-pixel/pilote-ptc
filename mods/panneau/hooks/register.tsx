@@ -40,8 +40,6 @@ export const register: Register = on => {
       description: 'Ouvrir le panneau de bord',
     })
     void $.ui.open({ id: PANE, title: 'Panneau de bord' })
-    // Notification de test : prouve que le mod est bien chargé.
-    $.ui.toast('Panneau chargé')
     void sync()
     // Rafraîchit toutes les 5 secondes.
     $.clock.every(5000, () => {
