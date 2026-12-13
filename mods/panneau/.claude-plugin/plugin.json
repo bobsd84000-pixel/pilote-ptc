@@ -1,0 +1,6 @@
+{
+  "name": "panneau",
+  "version": "0.1.0",
+  "description": "Panneau à côté du chat : sessions connectées et crédits économisés.",
+  "types": "./types/index.d.ts"
+}
