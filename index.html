@@ -41,7 +41,7 @@
     const cle = $('cle').value.trim();
     try { sessionStorage.setItem('pilote-cle', cle); } catch (e) {}
     $('go').disabled = true;
-    $('etat').textContent = 'Claude lit ton agenda…';
+    $('etat').textContent = 'Lecture de ton agenda…';
     $('sortie').innerHTML = '';
     try {
       const r = await fetch('/api/pilote', { headers: { 'x-pilote-cle': cle } });
@@ -52,7 +52,7 @@
         bloc('Priorités', p.priorites, (x) => `<b>${esc(x.titre)}</b> · ${esc(x.pourquoi)}`, (p.agenda && p.agenda.length ? 'Aucune priorité.' : 'Aucune priorité : agenda vide aujourd\'hui.')) +
         bloc('Agenda', p.agenda, (x) => `${x.heure === 'journée' ? 'Toute la journée' : esc(x.heure)} · ${esc(x.titre)}${x.lieu ? ' · ' + esc(x.lieu) : ''}`, 'Aucun rendez-vous aujourd\'hui.') +
         bloc('Relances', p.relances, (x) => `${esc(x.a)} · ${esc(x.sujet)} · ${esc(x.jours)} j`, 'Pas encore branchées : Gmail n\'est pas relié.');
-      $('etat').textContent = `${j.date} · ${j.tours} tours · ${j.appels_outils} appel${j.appels_outils > 1 ? 's' : ''} d'outil${j.appels_outils > 1 ? 's' : ''} · ${j.tokens.entree} tokens en entrée, ${j.tokens.sortie} en sortie${j.en_cache ? ' · résultat gardé, calculé il y a moins de 5 min' : ''}`;
+      $('etat').textContent = `${j.date} · ${j.tokens.entree} tokens en entrée, ${j.tokens.sortie} en sortie${j.en_cache ? ' · résultat gardé, calculé il y a moins de 5 min' : ''}`;
     } catch (e) {
       $('etat').textContent = 'Erreur : ' + e.message;
     }
