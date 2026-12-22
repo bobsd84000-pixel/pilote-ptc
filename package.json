@@ -2,6 +2,7 @@
   "name": "pilote-ptc",
   "private": true,
   "type": "module",
+  "scripts": { "test": "TZ=UTC node --test tests/*.test.js && TZ=Europe/Paris node --test tests/*.test.js" },
   "engines": { "node": ">=22" },
   "dependencies": { "node-ical": "^0.27.7" }
 }
