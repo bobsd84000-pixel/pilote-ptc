@@ -10,6 +10,7 @@ test('priorités : un seul appel, modèle actif, sans lieu ni prénom', async ()
   const vu = simuler({ ia: bonne });
   const r = await (await route())();
   assert.equal(r.statut, 200);
+  assert.equal(r.entetes['cache-control'], 'no-store');
   assert.deepEqual(r.corps.pilote.priorites, [{ titre: 'Préparer', pourquoi: 'À 9 h' }]);
   assert.equal(r.corps.pilote.agenda[0].lieu, 'Adresse privée'); // affiché…
   assert.doesNotMatch(vu.envoyeIA, /Adresse privée|lieu|Tarik/); // …mais pas envoyé

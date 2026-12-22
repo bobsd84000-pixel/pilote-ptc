@@ -9,6 +9,7 @@ for (const [nom, cle] of [['absente', null], ['vide', ''], ['fausse', 'x'.repeat
     assert.equal(r.statut, 401);
     assert.deepEqual([vu.agenda, vu.ia], [0, 0]);
     assert.deepEqual(Object.keys(r.corps), ['erreur']);
+    assert.equal(r.entetes['cache-control'], 'no-store');
   });
 }
 

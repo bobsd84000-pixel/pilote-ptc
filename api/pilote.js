@@ -194,6 +194,7 @@ function prioritesGardees(date, agenda) {
 }
 
 export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store'); // agenda privé : aucune copie en route
   if (!cleValide(req.headers['x-pilote-cle'])) {
     return res.status(401).json({ erreur: 'Clé Pilote manquante ou fausse' });
   }
