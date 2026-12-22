@@ -144,7 +144,7 @@ export async function choisirPriorites(date, agenda) {
   };
 }
 
-// ---------- Route Vercel : GET /api/pilote ----------
+// ---------- Route Vercel : GET /api/pilote (tout) ou /api/pilote?partie=agenda (sans IA) ----------
 
 // Clé : 20 caractères minimum, comparée en temps constant.
 function cleValide(recue) {
@@ -155,25 +155,39 @@ function cleValide(recue) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-// Résultat gardé 5 minutes : limite la facture si la route est appelée en boucle.
-let cache = { date: '', t: 0, val: null };
+// Priorités gardées 5 minutes tant que l'agenda ne change pas : épargne le quota Groq.
+// La promesse est partagée entre appels simultanés ; un échec n'est jamais gardé.
+let cache = {};
 const DUREE_CACHE = 5 * 60 * 1000;
+
+function prioritesGardees(date, agenda) {
+  const cle = JSON.stringify([date, agenda]);
+  if (cache.cle === cle && Date.now() - cache.t < DUREE_CACHE) return { promesse: cache.promesse, en_cache: true };
+  const promesse = choisirPriorites(date, agenda);
+  cache = { cle, t: Date.now(), promesse };
+  promesse.catch(() => { if (cache.promesse === promesse) cache = {}; });
+  return { promesse, en_cache: false };
+}
 
 export default async function handler(req, res) {
   if (!cleValide(req.headers['x-pilote-cle'])) {
     return res.status(401).json({ erreur: 'Clé Pilote manquante ou fausse' });
   }
   const date = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }); // AAAA-MM-JJ
-  if (cache.val && cache.date === date && Date.now() - cache.t < DUREE_CACHE) {
-    return res.status(200).json({ date, ...cache.val, en_cache: true });
-  }
+  let agenda;
   try {
-    const agenda = evenementsDuJour(await lireAgenda(), date);
-    const { priorites, tokens } = await choisirPriorites(date, agenda);
-    const val = { pilote: { priorites, agenda, relances: [] }, tokens };
-    cache = { date, t: Date.now(), val };
-    res.status(200).json({ date, ...val });
+    agenda = evenementsDuJour(await lireAgenda(), date);
   } catch (e) {
-    res.status(e instanceof Panne ? 502 : 500).json({ erreur: e.message });
+    return res.status(e instanceof Panne ? 502 : 500).json({ erreur: e.message });
+  }
+  if (req.query?.partie === 'agenda') return res.status(200).json({ date, agenda });
+
+  const { promesse, en_cache } = prioritesGardees(date, agenda);
+  try {
+    const { priorites, tokens } = await promesse;
+    res.status(200).json({ date, pilote: { priorites, agenda, relances: [] }, tokens, en_cache });
+  } catch (e) {
+    // L'IA est un plus : sans elle, l'agenda reste servi.
+    res.status(200).json({ date, pilote: { priorites: [], agenda, relances: [] }, erreur_ia: e.message });
   }
 }

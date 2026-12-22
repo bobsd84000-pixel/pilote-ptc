@@ -31,3 +31,21 @@ test('priorités : texte autour du JSON accepté, 5 au plus, lignes vides retir�
   const r = await (await route())();
   assert.deepEqual(r.corps.pilote.priorites.map((p) => p.titre), ['P0', 'P1', 'P2', 'P3', 'P4']);
 });
+
+test('agenda seul : aucun appel IA', async () => {
+  const vu = simuler({ ia: bonne });
+  const r = await (await route())({ query: { partie: 'agenda' } });
+  assert.equal(r.corps.agenda.length, 1);
+  assert.equal(vu.ia, 0);
+});
+
+test('mémoire : appels simultanés et répétés = un seul appel IA ; agenda modifié = nouveau calcul', async () => {
+  const vu = simuler({ ia: bonne });
+  const appel = await route();
+  await Promise.all([appel(), appel(), appel()]);
+  assert.equal((await appel()).corps.en_cache, true);
+  assert.equal(vu.ia, 1);
+  const autre = simuler({ ia: bonne, agenda: () => new Response(ical()) });
+  assert.deepEqual((await appel()).corps.pilote.agenda, []);
+  assert.equal(autre.ia, 0);
+});
