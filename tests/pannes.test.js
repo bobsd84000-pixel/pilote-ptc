@@ -52,7 +52,8 @@ for (const [nom, ia] of Object.entries(pannesIA)) {
     const r = await appel();
     assert.equal(r.statut, 200);
     assert.equal(r.corps.pilote.agenda.length, 1);
-    assert.ok(r.corps.erreur_ia);
+    assert.match(r.corps.erreur_ia, /Groq|IA/);
+    assert.doesNotMatch(r.corps.erreur_ia, /org_123|JSON|undefined|token/);
     await appel();
     assert.equal(vu.ia, 2);
   });
@@ -65,3 +66,27 @@ test('panne agenda puis retour : le nouvel essai marche tout de suite', async ()
   simuler({ ia: () => paquet('{"priorites":[]}') });
   assert.equal((await appel()).corps.pilote.agenda.length, 1);
 });
+
+test('clé Groq mal collée ou erreur imprévue : la clé ne sort ni à l\'écran ni dans le journal', async (t) => {
+  const journal = [];
+  t.mock.method(console, 'error', (...a) => journal.push(a.join(' ')));
+  const bonne = process.env.GROQ_API_KEY;
+  try {
+    for (const cle of ['gsk_FAUX\nSECRET', 'gsk_FAUXéSECRET→']) {
+      process.env.GROQ_API_KEY = cle;
+      const vu = simuler({ ia: (o) => { new Headers(o.headers); return paquet('{"priorites":[]}'); } });
+      const r = await (await route())();
+      assert.ok(r.corps.erreur_ia);
+      assert.doesNotMatch(JSON.stringify(r.corps) + journal.join(), /FAUX|SECRET/);
+      assert.ok(vu.ia <= 1);
+    }
+  } finally { process.env.GROQ_API_KEY = bonne; }
+  assert.equal(journal.length, 2);
+});
+
+for (const [statut, attendu] of [[401, /GROQ_API_KEY/], [429, /Quota/], [404, /404/]]) {
+  test(`Groq répond ${statut} : message clair`, async () => {
+    simuler({ ia: () => Response.json({ error: { message: 'org_123' } }, { status: statut }) });
+    assert.match((await (await route())()).corps.erreur_ia, attendu);
+  });
+}

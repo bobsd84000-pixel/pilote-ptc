@@ -38,9 +38,14 @@
   }</div>`;
 
   async function lire(cle, suite) {
-    const r = await fetch('/api/pilote' + suite, { headers: { 'x-pilote-cle': cle } });
-    const j = await r.json();
-    if (!r.ok) throw new Error(j.erreur || r.status);
+    let r, j;
+    try {
+      r = await fetch('/api/pilote' + suite, { headers: { 'x-pilote-cle': cle } });
+      j = await r.json();
+    } catch (e) {
+      throw new Error(r ? 'Le serveur a mal répondu. Réessaie dans un instant.' : 'Pas de connexion. Vérifie ton réseau.');
+    }
+    if (!r.ok) throw new Error(j.erreur || 'Le serveur a mal répondu.');
     return j;
   }
 
