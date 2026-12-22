@@ -26,12 +26,16 @@ const OUTILS = [
 
 // ---------- Agenda iCal ----------
 
-// Décalage horaire de Paris pour une date donnée, ex. "+01:00"
+// Décalage horaire de Paris à minuit pour une date donnée, ex. "+01:00"
+// (minuit et non midi : les deux diffèrent les jours de changement d'heure)
 function decalage(date) {
   const parts = new Intl.DateTimeFormat('en', { timeZone: 'Europe/Paris', timeZoneName: 'longOffset' })
-    .formatToParts(new Date(date + 'T12:00:00Z'));
+    .formatToParts(new Date(date + 'T00:00:00Z'));
   return parts.find((p) => p.type === 'timeZoneName').value.replace('GMT', '') || '+00:00';
 }
+
+const minuit = (date) => new Date(`${date}T00:00:00${decalage(date)}`);
+const lendemain = (date) => new Date(Date.parse(date + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10);
 
 const heure = (d) => d.toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' });
 
@@ -44,9 +48,8 @@ const jourFlottant = (d) =>
 
 // Événements d'une date (Europe/Paris) dans un texte iCal : récurrences, exceptions et déplacements compris.
 export function evenementsDuJour(texte, date) {
-  const z = decalage(date);
-  const debut = new Date(`${date}T00:00:00${z}`);
-  const fin = new Date(`${date}T23:59:59${z}`);
+  const debut = minuit(date);
+  const fin = minuit(lendemain(date)); // exclu
   const trouves = [];
 
   const ajouter = (ev, start, end) => {
@@ -60,7 +63,7 @@ export function evenementsDuJour(texte, date) {
       return;
     }
     const e = end || start;
-    if (start <= fin && e >= debut) {
+    if (start < fin && (e > debut || start >= debut)) {
       trouves.push({ t: start.getTime(), heure: heure(start), fin: heure(e), titre: txt(ev.summary) || '(sans titre)', lieu: txt(ev.location) });
     }
   };
@@ -68,17 +71,20 @@ export function evenementsDuJour(texte, date) {
   for (const ev of Object.values(ical.sync.parseICS(texte))) {
     if (ev.type !== 'VEVENT' || !ev.start) continue;
 
-    if (!ev.rrule) { ajouter(ev, ev.start, ev.end); continue; }
-
-    const duree = ev.end ? ev.end - ev.start : 0;
-    for (const occ of ev.rrule.between(new Date(debut - duree - 864e5), fin, true)) {
-      const cleIso = occ.toISOString();
-      const cleJour = cleIso.slice(0, 10);
-      if (ev.exdate && (ev.exdate[cleIso] || ev.exdate[cleJour])) continue;
-      const deplace = ev.recurrences && (ev.recurrences[cleIso] || ev.recurrences[cleJour]);
-      if (deplace) ajouter(deplace, deplace.start, deplace.end);
-      else ajouter(ev, occ, new Date(occ.getTime() + duree));
+    if (ev.rrule) {
+      const duree = ev.end ? ev.end - ev.start : 0;
+      for (const occ of ev.rrule.between(new Date(debut - duree - 864e5), fin, true)) {
+        // Clé des exceptions dans node-ical : date seule (journée) ou heure ISO.
+        const cle = ev.datetype === 'date' ? jourFlottant(occ) : occ.toISOString();
+        if (ev.exdate?.[cle] || ev.recurrences?.[cle]) continue;
+        ajouter(ev, occ, new Date(occ.getTime() + duree));
+      }
+    } else if (!ev.recurrenceid) {
+      ajouter(ev, ev.start, ev.end);
     }
+
+    // Occurrences modifiées : jugées sur leur nouvelle date. Rangées sous deux clés, d'où le Set.
+    for (const m of new Set(Object.values(ev.recurrences || {}))) ajouter(m, m.start, m.end);
   }
 
   return trouves

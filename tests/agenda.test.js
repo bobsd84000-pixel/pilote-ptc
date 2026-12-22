@@ -14,7 +14,32 @@ const cas = [
   ['chaque semaine, ce jour exclu', 0, [rdv('20261208T090000', '20261208T100000', 'RRULE:FREQ=WEEKLY', `EXDATE${paris}20261222T090000`)]],
   ['chaque semaine, ce jour déplacé à demain', 0, [
     rdv('20261208T090000', '20261208T100000', 'RRULE:FREQ=WEEKLY'),
-    rdv('20261223T090000', '20261223T100000', `RECURRENCE-ID${paris}20261222T090000`)]]
+    rdv('20261223T090000', '20261223T100000', `RECURRENCE-ID${paris}20261222T090000`)]],
+  ['déplacé de demain à ce jour', 1, [
+    rdv('20261209T090000', '20261209T100000', 'RRULE:FREQ=WEEKLY'),
+    rdv('20261222T090000', '20261222T100000', `RECURRENCE-ID${paris}20261223T090000`)]],
+  ['déplacé d\'il y a trois jours à ce jour', 1, [
+    rdv('20261205T090000', '20261205T100000', 'RRULE:FREQ=WEEKLY'),
+    rdv('20261222T090000', '20261222T100000', `RECURRENCE-ID${paris}20261219T090000`)]],
+  ['une occurrence renommée, sans doublon', 1, [
+    rdv('20261208T090000', '20261208T100000', 'RRULE:FREQ=WEEKLY'),
+    rdv('20261222T090000', '20261222T100000', `RECURRENCE-ID${paris}20261222T090000`)]],
+  ['une occurrence annulée', 0, [
+    rdv('20261208T090000', '20261208T100000', 'RRULE:FREQ=WEEKLY'),
+    rdv('20261222T090000', '20261222T100000', `RECURRENCE-ID${paris}20261222T090000`, 'STATUS:CANCELLED')]],
+  ['fini à minuit pile la veille au soir', 0, [rdv('20261221T220000', '20261222T000000')]],
+  ['à cheval sur minuit', 1, [rdv('20261221T220000', '20261222T003000')]],
+  ['durée nulle à minuit', 1, [rdv('20261222T000000', '20261222T000000')]],
+  ['chaque jour à 0 h 30, veille exclue', 1, [rdv('20261201T003000', '20261201T010000', 'RRULE:FREQ=DAILY', `EXDATE${paris}20261221T003000`)]],
+  ['journée répétée, ce jour exclu', 0, [['DTSTART;VALUE=DATE:20261201', 'RRULE:FREQ=DAILY', 'EXDATE;VALUE=DATE:20261222', 'SUMMARY:x']]],
+  ['invité à deux dates sans la série', 1, ['15', '22'].map((j) =>
+    rdv(`202612${j}T090000`, `202612${j}T100000`, `RECURRENCE-ID${paris}202612${j}T090000`))],
+  ['passage à l\'heure d\'été, rendez-vous de la veille à 23 h', 0, [rdv('20270327T230000', '20270327T233000')], '2027-03-28'],
+  ['passage à l\'heure d\'été, 23 h 30 le jour même', 1, [rdv('20270328T233000', '20270328T235900')], '2027-03-28'],
+  ['passage à l\'heure d\'hiver, rendez-vous à 0 h', 1, [rdv('20271031T000000', '20271031T003000')], '2027-10-31'],
+  ['passage à l\'heure d\'hiver, 23 h 30 le jour même', 1, [rdv('20271031T233000', '20271031T235900')], '2027-10-31'],
+  ['passage à l\'heure d\'hiver, 0 h le lendemain', 0, [rdv('20271101T000000', '20271101T003000')], '2027-10-31'],
+  ['chaque semaine, à travers le changement d\'heure', 1, [rdv('20271018T090000', '20271018T100000', 'RRULE:FREQ=WEEKLY')], '2027-11-01']
 ];
 
 for (const [nom, attendu, evts, jour = JOUR] of cas) {
