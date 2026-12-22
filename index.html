@@ -40,10 +40,10 @@
   async function lire(cle, suite) {
     let r, j;
     try {
-      r = await fetch('/api/pilote' + suite, { headers: { 'x-pilote-cle': cle } });
+      r = await fetch('/api/pilote' + suite, { headers: { 'x-pilote-cle': cle }, signal: AbortSignal.timeout(45000) });
       j = await r.json();
     } catch (e) {
-      throw new Error(r ? 'Le serveur a mal répondu. Réessaie dans un instant.' : 'Pas de connexion. Vérifie ton réseau.');
+      throw new Error(r ? 'Le serveur a mal répondu. Réessaie dans un instant.' : e.name === 'TimeoutError' ? 'Le serveur met trop de temps. Réessaie.' : 'Pas de connexion. Vérifie ton réseau.');
     }
     if (!r.ok) throw new Error(j.erreur || 'Le serveur a mal répondu.');
     return j;
@@ -60,6 +60,7 @@
 
   $('go').addEventListener('click', async () => {
     const cle = $('cle').value.trim();
+    if (/[^\x21-\x7e]/.test(cle)) { $('etat').textContent = 'Erreur : la clé contient un caractère non valide. Retape-la.'; return; }
     try { sessionStorage.setItem('pilote-cle', cle); } catch (e) {}
     $('go').disabled = true;
     $('etat').textContent = 'Lecture de ton agenda…';
@@ -67,7 +68,11 @@
     // Les deux partent ensemble : l'agenda s'affiche sans attendre l'IA.
     const complet = lire(cle, '').catch((e) => ({ erreur_ia: e.message }));
     try {
-      const { date, agenda } = await lire(cle, '?partie=agenda');
+      const { date, agenda } = await lire(cle, '?partie=agenda').catch(async (e) => {
+        const j = await complet; // l'autre demande a pu réussir
+        if (!j.pilote) throw e;
+        return { date: j.date, agenda: j.pilote.agenda };
+      });
       afficher(agenda, 'Priorités en préparation…');
       $('etat').textContent = date;
       const j = await complet;
