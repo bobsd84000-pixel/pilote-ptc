@@ -54,6 +54,8 @@ La page doit être sur le même site que l'API : un autre domaine est bloqué pa
 
 - Les relances Gmail ont besoin de Google OAuth (carte bancaire demandée) : retirées. La version avec Gmail est dans l'historique Git (commit `466def8`).
 - Google met à jour l'adresse iCal avec un retard : un rendez-vous tout juste créé peut mettre quelques minutes à apparaître.
+- Les dates ajoutées à la main dans une série par certains agendas (`RDATE`) ne sont pas lues.
+- `PILOTE_CLE` : la coller sans espace ni retour à la ligne, sinon la bonne clé est refusée.
 - Délais maximum : 10 s pour l'agenda, 20 s pour Groq.
 - Les priorités sont gardées 5 minutes en mémoire tant que l'agenda ne change pas, pour épargner le quota Groq.
 - Groq retire parfois un modèle : voir console.groq.com/docs/deprecations.

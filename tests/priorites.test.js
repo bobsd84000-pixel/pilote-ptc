@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ical, route, simuler } from './outils.js';
+import { agendaDuJour, ical, route, simuler } from './outils.js';
 
 export const reponse = (contenu) => () => Response.json({
   usage: { prompt_tokens: 10, completion_tokens: 5 }, choices: [{ message: { content: contenu } }] });
@@ -37,6 +37,7 @@ test('agenda seul : aucun appel IA', async () => {
   const vu = simuler({ ia: bonne });
   const r = await (await route())({ query: { partie: 'agenda' } });
   assert.equal(r.corps.agenda.length, 1);
+  assert.equal(r.entetes['cache-control'], 'no-store');
   assert.equal(vu.ia, 0);
 });
 
@@ -46,7 +47,20 @@ test('mémoire : appels simultanés et répétés = un seul appel IA ; agenda mo
   await Promise.all([appel(), appel(), appel()]);
   assert.equal((await appel()).corps.en_cache, true);
   assert.equal(vu.ia, 1);
-  const autre = simuler({ ia: bonne, agenda: () => new Response(ical()) });
-  assert.deepEqual((await appel()).corps.pilote.agenda, []);
-  assert.equal(autre.ia, 0);
+  const autre = simuler({ ia: bonne, agenda: () => new Response(agendaDuJour().replace('SUMMARY:Rdv', 'SUMMARY:Autre')) });
+  assert.equal((await appel()).corps.en_cache, false);
+  assert.equal(autre.ia, 1);
+});
+
+test('mémoire : nouveau calcul après 5 minutes', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-22T10:00:00Z') });
+  const vu = simuler({ ia: bonne });
+  const appel = await route();
+  await appel();
+  t.mock.timers.setTime(Date.parse('2026-12-22T10:04:59Z'));
+  await appel();
+  assert.equal(vu.ia, 1);
+  t.mock.timers.setTime(Date.parse('2026-12-22T10:05:01Z'));
+  await appel();
+  assert.equal(vu.ia, 2);
 });

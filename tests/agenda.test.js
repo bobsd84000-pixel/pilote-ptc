@@ -32,6 +32,10 @@ const cas = [
   ['durée nulle à minuit', 1, [rdv('20261222T000000', '20261222T000000')]],
   ['chaque jour à 0 h 30, veille exclue', 1, [rdv('20261201T003000', '20261201T010000', 'RRULE:FREQ=DAILY', `EXDATE${paris}20261221T003000`)]],
   ['journée répétée, ce jour exclu', 0, [['DTSTART;VALUE=DATE:20261201', 'RRULE:FREQ=DAILY', 'EXDATE;VALUE=DATE:20261222', 'SUMMARY:x']]],
+  ['série horaire, ce jour exclu en date seule', 0, [rdv('20261208T090000', '20261208T100000', 'RRULE:FREQ=WEEKLY', 'EXDATE;VALUE=DATE:20261222')]],
+  ['série horaire, ce jour déplacé en date seule, sans doublon', 1, [
+    rdv('20261208T090000', '20261208T100000', 'RRULE:FREQ=WEEKLY'),
+    rdv('20261222T110000', '20261222T120000', 'RECURRENCE-ID;VALUE=DATE:20261222')]],
   ['invité à deux dates sans la série', 1, ['15', '22'].map((j) =>
     rdv(`202612${j}T090000`, `202612${j}T100000`, `RECURRENCE-ID${paris}202612${j}T090000`))],
   ['passage à l\'heure d\'été, rendez-vous de la veille à 23 h', 0, [rdv('20270327T230000', '20270327T233000')], '2027-03-28'],

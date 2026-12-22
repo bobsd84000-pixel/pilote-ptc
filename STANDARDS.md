@@ -26,7 +26,7 @@ Validés par Tarik le 22/12/2026. Tout changement doit les respecter. Vérificat
 
 | N° | Exigence | Vérification |
 |---|---|---|
-| V1 | L'agenda s'affiche sans attendre l'IA | `tests/priorites.test.js` |
+| V1 | L'agenda s'affiche sans attendre l'IA | API : `tests/priorites.test.js`. Page : à regarder à l'écran, aucun test automatique |
 | V2 | Un seul appel IA par calcul | `tests/priorites.test.js` |
 | V3 | Zéro appel IA si l'agenda est en panne | `tests/pannes.test.js` |
 | V4 | 3 000 rendez-vous lus en 110 ms environ, sur la machine de mesure du 22/12/2026 | Mesure à refaire si la lecture change |

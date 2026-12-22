@@ -17,11 +17,12 @@ const SYSTEME = `Tu choisis les priorités du jour à partir de rendez-vous four
 // Panne au message sûr : le seul type d'erreur dont le texte sort de l'API.
 class Panne extends Error {}
 
-// Texte montrable. Une erreur imprévue peut contenir une clé : seul son type va au journal Vercel.
+// Texte montrable. Une erreur imprévue peut contenir une clé : seuls son type et la ligne de code vont au journal Vercel.
 function direPanne(etape, e) {
   const connue = e instanceof Panne;
-  console.error(`pilote ${etape} : ${connue ? e.message : e?.name}`);
-  return connue ? e.message : 'Erreur imprévue. Le détail est dans les journaux Vercel.';
+  const ligne = String(e?.stack).match(/\bat .*?([\w.-]+\.js:\d+)/)?.[1];
+  console.error(`pilote ${etape} : ${connue ? e.message : `${e?.name} ${ligne}`}`);
+  return connue ? e.message : `Erreur imprévue (${etape}). Réessaie.`;
 }
 
 // ---------- Agenda iCal ----------
@@ -45,6 +46,14 @@ const txt = (v) => (v && typeof v === 'object' ? String(v.val ?? '') : String(v 
 // Date « flottante » (événement toute la journée) → AAAA-MM-JJ, quel que soit le fuseau de la machine
 const jourFlottant = (d) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+// Certains agendas importés écrivent l'exception d'une série horaire en date seule.
+// dateOnly la distingue de la clé de date que node-ical ajoute à toute exception horaire.
+function exceptionEnDateSeule(ev, occ) {
+  if (!ev.exdate && !ev.recurrences) return false;
+  const jour = occ.toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+  return ev.exdate?.[jour]?.dateOnly || ev.recurrences?.[jour]?.recurrenceid?.dateOnly;
+}
 
 // Événements d'une date (Europe/Paris) dans un texte iCal : récurrences, exceptions et déplacements compris.
 export function evenementsDuJour(texte, date) {
@@ -76,7 +85,7 @@ export function evenementsDuJour(texte, date) {
       for (const occ of ev.rrule.between(new Date(debut - duree - 864e5), fin, true)) {
         // Clé des exceptions dans node-ical : date seule (journée) ou heure ISO.
         const cle = ev.datetype === 'date' ? jourFlottant(occ) : occ.toISOString();
-        if (ev.exdate?.[cle] || ev.recurrences?.[cle]) continue;
+        if (ev.exdate?.[cle] || ev.recurrences?.[cle] || exceptionEnDateSeule(ev, occ)) continue;
         ajouter(ev, occ, new Date(occ.getTime() + duree));
       }
     } else if (!ev.recurrenceid) {
