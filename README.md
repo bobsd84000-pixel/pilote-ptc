@@ -1,16 +1,20 @@
-# Pilote · process Programmatic Tool Calling
+# Pilote · agenda et priorités du jour
 
-`GET /api/pilote` renvoie le Pilote du jour en JSON : priorités et agenda. Les relances restent vides pour l'instant (pas de Gmail).
+`GET /api/pilote?partie=agenda` renvoie l'agenda du jour, sans IA.
+`GET /api/pilote` renvoie l'agenda et les priorités. Les relances restent vides pour l'instant (pas de Gmail).
 
-Claude écrit un seul script qui appelle l'outil agenda dans le sandbox d'Anthropic. Seul le JSON final revient au modèle.
+L'agenda est lu et trié par le serveur. Groq reçoit la date, les heures et les titres, jamais les lieux, et propose 5 priorités au plus. Si Groq tombe, l'agenda reste affiché.
 
 ## Fichiers
 
 | Fichier | Rôle |
 |---|---|
-| `api/pilote.js` | Boucle PTC + outil `agenda_du_jour` (lecture iCal) |
-| `index.html` | Page de test (iPhone) : clé Pilote, bouton, résultat |
+| `api/pilote.js` | Lecture de l'agenda (iCal), puis un appel Groq pour les priorités |
+| `index.html` | Page iPhone : clé Pilote, bouton, résultat |
 | `vercel.json` | Fonction limitée à 60 s |
+| `tests/` | Tests sans réseau : `npm test` |
+| `STANDARDS.md` | Niveau exigé et façon de le vérifier |
+| `.vercelignore` | Fichiers gardés hors de la mise en ligne |
 
 Une seule dépendance : `node-ical` (récurrences, exceptions, heure d'été).
 
@@ -18,10 +22,10 @@ Une seule dépendance : `node-ical` (récurrences, exceptions, heure d'été).
 
 | Nom | Valeur |
 |---|---|
-| `ANTHROPIC_API_KEY` | Ta clé Anthropic |
+| `GROQ_API_KEY` | Ta clé Groq (console.groq.com) |
 | `PILOTE_ICAL` | Adresse secrète iCal de ton Google Agenda (voir plus bas) |
-| `PILOTE_CLE` | Un mot de passe de 20 caractères minimum (sinon la route refuse tout), demandé par la page de test |
-| `PILOTE_MODELE` | Facultatif, `claude-sonnet-5-5` par défaut |
+| `PILOTE_CLE` | Un mot de passe de 20 caractères minimum (sinon la route refuse tout), demandé par la page |
+| `PILOTE_MODELE` | Facultatif, `openai/gpt-oss-120b` par défaut. Le modèle doit accepter `reasoning_effort` |
 
 ## Adresse iCal (depuis Safari)
 
@@ -35,19 +39,23 @@ Lecture seule : le process ne peut rien modifier dans ton agenda.
 
 1. Repo GitHub `pilote-ptc` (compte bobsd84000-pixel), envoi des fichiers sur la branche `develop`.
 2. Vercel, équipe Bob D → projet `pilote-ptc` → ajouter les variables → déployer.
-3. Ouvrir l'URL, entrer la clé Pilote, toucher « Générer ».
+3. Ouvrir l'URL, entrer la clé Pilote, toucher « Voir ma journée ».
 
 ## Brancher sur la page Pilote
 
 ```js
-const r = await fetch('https://TON-PROJET.vercel.app/api/pilote', { headers: { 'x-pilote-cle': CLE } });
-const { pilote } = await r.json(); // pilote.priorites, pilote.agenda, pilote.relances
+const r = await fetch('/api/pilote', { headers: { 'x-pilote-cle': CLE } });
+const { pilote, erreur_ia } = await r.json(); // pilote.priorites, pilote.agenda, pilote.relances
 ```
+
+La page doit être sur le même site que l'API : un autre domaine est bloqué par le navigateur.
 
 ## Limites
 
 - Les relances Gmail ont besoin de Google OAuth (carte bancaire demandée) : retirées. La version avec Gmail est dans l'historique Git (commit `466def8`).
 - Google met à jour l'adresse iCal avec un retard : un rendez-vous tout juste créé peut mettre quelques minutes à apparaître.
-- Un appel d'outil en attente expire après environ 4 minutes.
-- Le sandbox de code est facturé en plus des tokens.
-- Le résultat est gardé 5 minutes en mémoire pour limiter la facture.
+- Les dates ajoutées à la main dans une série par certains agendas (`RDATE`) ne sont pas lues.
+- `PILOTE_CLE` : la coller sans espace ni retour à la ligne, sinon la bonne clé est refusée.
+- Délais maximum : 10 s pour l'agenda, 20 s pour Groq.
+- Les priorités sont gardées 5 minutes en mémoire tant que l'agenda ne change pas, pour épargner le quota Groq.
+- Groq retire parfois un modèle : voir console.groq.com/docs/deprecations.

@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pilote du jour</title>
 <style>
-  :root { --bg:#f7f6f3; --card:#fff; --ink:#1d1d1f; --muted:#6e6e73; --line:#e5e5ea; --accent:#c4543a; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#161618; --card:#1f1f22; --ink:#f2f2f4; --muted:#9a9aa2; --line:#34343a; --accent:#e0735a; } }
+  :root { --bg:#f7f6f3; --card:#fff; --ink:#1d1d1f; --muted:#6e6e73; --line:#e5e5ea; --accent:#c0523a; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#161618; --card:#1f1f22; --ink:#f2f2f4; --muted:#9a9aa2; --line:#34343a; --accent:#c0523a; } }
   body { margin:0; padding:20px; font-family: system-ui, -apple-system, sans-serif; background:var(--bg); color:var(--ink); line-height:1.5; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:14px; }
   input, button { font:inherit; border-radius:10px; padding:12px; min-height:48px; }
@@ -37,22 +37,47 @@
     items && items.length ? '<ul>' + items.map((x) => '<li>' + ligne(x) + '</li>').join('') + '</ul>' : '<p class="muted">' + vide + '</p>'
   }</div>`;
 
+  async function lire(cle, suite) {
+    let r, j;
+    try {
+      r = await fetch('/api/pilote' + suite, { headers: { 'x-pilote-cle': cle }, signal: AbortSignal.timeout(45000) });
+      j = await r.json();
+    } catch (e) {
+      throw new Error(r ? 'Le serveur a mal répondu. Réessaie dans un instant.' : e.name === 'TimeoutError' ? 'Le serveur met trop de temps. Réessaie.' : 'Pas de connexion. Vérifie ton réseau.');
+    }
+    if (!r.ok) throw new Error(j.erreur || 'Le serveur a mal répondu.');
+    return j;
+  }
+
+  // priorites : liste, ou texte d'attente ou de panne
+  const afficher = (agenda, priorites) => {
+    const liste = Array.isArray(priorites);
+    $('sortie').innerHTML =
+      bloc('Agenda', agenda, (x) => `${x.heure === 'journée' ? 'Toute la journée' : esc(x.heure)} · ${esc(x.titre)}${x.lieu ? ' · ' + esc(x.lieu) : ''}`, 'Aucun rendez-vous aujourd\'hui.') +
+      bloc('Priorités', liste ? priorites : [], (x) => `<b>${esc(x.titre)}</b> · ${esc(x.pourquoi)}`, liste ? (agenda.length ? 'Aucune priorité.' : 'Aucune priorité : agenda vide aujourd\'hui.') : esc(priorites)) +
+      bloc('Relances', [], null, 'Pas encore branchées : Gmail n\'est pas relié.');
+  };
+
   $('go').addEventListener('click', async () => {
     const cle = $('cle').value.trim();
+    if (/[^\x21-\x7e]/.test(cle)) { $('etat').textContent = 'Erreur : la clé contient un caractère non valide. Retape-la.'; return; }
     try { sessionStorage.setItem('pilote-cle', cle); } catch (e) {}
     $('go').disabled = true;
-    $('etat').textContent = 'Claude lit ton agenda…';
+    $('etat').textContent = 'Lecture de ton agenda…';
     $('sortie').innerHTML = '';
+    // Les deux partent ensemble : l'agenda s'affiche sans attendre l'IA.
+    const complet = lire(cle, '').catch((e) => ({ erreur_ia: e.message }));
     try {
-      const r = await fetch('/api/pilote', { headers: { 'x-pilote-cle': cle } });
-      const j = await r.json();
-      if (!r.ok) throw new Error(j.erreur || r.status);
-      const p = j.pilote;
-      $('sortie').innerHTML =
-        bloc('Priorités', p.priorites, (x) => `<b>${esc(x.titre)}</b> · ${esc(x.pourquoi)}`, (p.agenda && p.agenda.length ? 'Aucune priorité.' : 'Aucune priorité : agenda vide aujourd\'hui.')) +
-        bloc('Agenda', p.agenda, (x) => `${x.heure === 'journée' ? 'Toute la journée' : esc(x.heure)} · ${esc(x.titre)}${x.lieu ? ' · ' + esc(x.lieu) : ''}`, 'Aucun rendez-vous aujourd\'hui.') +
-        bloc('Relances', p.relances, (x) => `${esc(x.a)} · ${esc(x.sujet)} · ${esc(x.jours)} j`, 'Pas encore branchées : Gmail n\'est pas relié.');
-      $('etat').textContent = `${j.date} · ${j.tours} tours · ${j.appels_outils} appel${j.appels_outils > 1 ? 's' : ''} d'outil${j.appels_outils > 1 ? 's' : ''} · ${j.tokens.entree} tokens en entrée, ${j.tokens.sortie} en sortie${j.en_cache ? ' · résultat gardé, calculé il y a moins de 5 min' : ''}`;
+      const { date, agenda } = await lire(cle, '?partie=agenda').catch(async (e) => {
+        const j = await complet; // l'autre demande a pu réussir
+        if (!j.pilote) throw e;
+        return { date: j.date, agenda: j.pilote.agenda };
+      });
+      afficher(agenda, 'Priorités en préparation…');
+      $('etat').textContent = date;
+      const j = await complet;
+      afficher(j.pilote ? j.pilote.agenda : agenda, j.erreur_ia ? 'Priorités indisponibles. ' + j.erreur_ia : j.pilote.priorites);
+      if (j.tokens) $('etat').textContent = `${date} · ${j.tokens.entree} tokens en entrée, ${j.tokens.sortie} en sortie${j.en_cache ? ' · priorités calculées il y a moins de 5 min' : ''}`;
     } catch (e) {
       $('etat').textContent = 'Erreur : ' + e.message;
     }
