@@ -92,19 +92,33 @@ export function evenementsDuJour(texte, date) {
     .map(({ t, ...reste }) => reste);
 }
 
+// Panne au message sûr : le seul type d'erreur dont le texte sort de l'API.
+class Panne extends Error {}
+
+// Renvoie le texte iCal, ou lève une Panne : un agenda illisible n'est jamais un agenda vide.
 async function lireAgenda() {
-  const url = process.env.PILOTE_ICAL || '';
+  const url = (process.env.PILOTE_ICAL || '').trim();
   // L'adresse est un secret : jamais dans un message d'erreur.
-  if (!url.startsWith('https://calendar.google.com/')) throw new Error('PILOTE_ICAL manquante ou invalide');
-  const r = await fetch(url, { signal: AbortSignal.timeout(15000) });
-  if (!r.ok) throw new Error('Agenda iCal refusé (' + r.status + ')');
-  return r.text();
+  if (!url.startsWith('https://calendar.google.com/')) throw new Panne('Adresse de l\'agenda absente ou invalide : vérifie PILOTE_ICAL dans Vercel.');
+  let statut, texte;
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(10000) });
+    statut = r.status;
+    texte = (await r.text()).trim();
+  } catch {
+    throw new Panne('Google Agenda ne répond pas. Réessaie dans un instant.');
+  }
+  if (statut !== 200) throw new Panne(`Google Agenda refuse l'accès (${statut}) : vérifie PILOTE_ICAL dans Vercel.`);
+  if (!texte.startsWith('BEGIN:VCALENDAR') || !texte.endsWith('END:VCALENDAR')) {
+    throw new Panne('Ce n\'est pas un agenda lisible : PILOTE_ICAL doit être l\'adresse secrète au format iCal.');
+  }
+  return texte;
 }
 
-async function executer(nom, entree) {
+function executer(nom, entree, texte) {
   if (nom === 'agenda_du_jour') {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(entree.date))) throw new Error('Date invalide (AAAA-MM-JJ attendu)');
-    return evenementsDuJour(await lireAgenda(), entree.date);
+    return evenementsDuJour(texte, entree.date);
   }
   throw new Error('Outil inconnu : ' + nom);
 }
@@ -132,7 +146,7 @@ function lireJson(texte) {
   return JSON.parse(texte.slice(debut, fin + 1));
 }
 
-export async function genererPilote(date) {
+export async function genererPilote(date, texte) {
   const messages = [
     { role: 'system', content: SYSTEME },
     { role: 'user', content: `Date du jour : ${date}. Prépare mon Pilote.` }
@@ -164,7 +178,7 @@ export async function genererPilote(date) {
     for (const c of enAttente) {
       let contenu;
       try {
-        contenu = JSON.stringify(await executer(c.function.name, JSON.parse(c.function.arguments || '{}')));
+        contenu = JSON.stringify(executer(c.function.name, JSON.parse(c.function.arguments || '{}'), texte));
       } catch (e) {
         contenu = JSON.stringify({ erreur: e.message });
       }
@@ -198,10 +212,10 @@ export default async function handler(req, res) {
     return res.status(200).json({ date, ...cache.val, en_cache: true });
   }
   try {
-    const val = await genererPilote(date);
+    const val = await genererPilote(date, await lireAgenda());
     cache = { date, t: Date.now(), val };
     res.status(200).json({ date, ...val });
   } catch (e) {
-    res.status(500).json({ erreur: e.message });
+    res.status(e instanceof Panne ? 502 : 500).json({ erreur: e.message });
   }
 }
