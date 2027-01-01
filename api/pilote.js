@@ -7,7 +7,7 @@ import { timingSafeEqual } from 'node:crypto';
 import ical from 'node-ical';
 
 const API = 'https://api.anthropic.com/v1/messages';
-const MODELE = process.env.PILOTE_MODELE || 'claude-sonnet-5-5';
+const MODELE = process.env.PILOTE_MODELE || 'claude-opus-5-6';
 const CE = 'code_execution_20260120';
 const MAX_TOURS = 15;
 
@@ -138,7 +138,7 @@ export async function genererPilote(date) {
   for (let tour = 1; tour <= MAX_TOURS; tour++) {
     const rep = await appelClaude({
       model: MODELE,
-      max_tokens: 4096,
+      max_tokens: 16000,
       system: SYSTEME,
       output_config: { effort: 'medium' },
       tools: OUTILS, // même tableau d'outils à chaque requête
