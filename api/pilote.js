@@ -140,6 +140,7 @@ export async function genererPilote(date) {
       model: MODELE,
       max_tokens: 4096,
       system: SYSTEME,
+      output_config: { effort: 'medium' },
       tools: OUTILS, // même tableau d'outils à chaque requête
       messages,
       ...(container && { container }) // obligatoire tant que des appels sont en attente
