@@ -7,7 +7,7 @@ import { timingSafeEqual } from 'node:crypto';
 import ical from 'node-ical';
 
 const API = 'https://api.anthropic.com/v1/messages';
-const MODELE = process.env.PILOTE_MODELE || 'claude-opus-5-6';
+const MODELE = process.env.PILOTE_MODELE || 'claude-sonnet-5-6';
 const CE = 'code_execution_20260120';
 const MAX_TOURS = 15;
 
